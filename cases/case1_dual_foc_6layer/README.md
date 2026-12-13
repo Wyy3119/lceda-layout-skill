@@ -1,5 +1,7 @@
 # Case 1: 6 层双路 FOC 电机驱动板（FOC_LL）
 
+> 本页保留原板的设计署名与测试基线。2026-12-12 的独立重布线结果见 [Case 4 · FOC_LL Board2](../case4_foc_board2/)。
+
 ## 1. 输入说明
 
 - 工程来源：真实已打样 6 层板 `FOC_LL`（由 **Gemini 4 Neon（超高）+ Google Antigravity** 辅助完成原板设计；本地文件夹工程入口为 `FOC_LL.eprj3`，PCB1 UUID 为 `1036942c1d144caf`）

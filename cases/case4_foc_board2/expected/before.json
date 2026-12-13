@@ -1,0 +1,482 @@
+{
+  "source_file": "PCB2.epcb2",
+  "metrics": {
+    "total_lines": 1834,
+    "total_length_mm": 2784.5,
+    "avg_segment_mm": 1.52,
+    "layer_distribution": {
+      "Bottom Layer": {
+        "count": 721,
+        "length_mm": 993.75
+      },
+      "Top Layer": {
+        "count": 750,
+        "length_mm": 831.34
+      },
+      "Inner2": {
+        "count": 362,
+        "length_mm": 952.95
+      },
+      "Inner4": {
+        "count": 1,
+        "length_mm": 6.68
+      }
+    },
+    "non_45_segment_count": 0,
+    "non_45_ratio_pct": 0.0,
+    "long_diagonal_gt_3mm_count": 1,
+    "component_passthrough_count": 8,
+    "fragment_lt_0_5mm_count": 725,
+    "fragment_ratio_pct": 39.53,
+    "fragment_length_mm": 222.01,
+    "fragment_length_ratio_pct": 7.97,
+    "bends_45_count": 1304,
+    "bends_90_count": 48,
+    "bends_acute_foldback_count": 12,
+    "t_junction_node_count": 18,
+    "noise_vertex_count": 1360,
+    "non_gnd_via_count": 217,
+    "return_via_le_1mm_count": 24,
+    "return_via_le_1mm_pct": 11.06,
+    "agnd_segment_count": 65,
+    "pgnd_segment_count": 129
+  },
+  "cost_score": {
+    "total": 656534.5,
+    "breakdown": {
+      "length_mm_x1": 2784.5,
+      "fatal_angles_x500": 30000,
+      "bends_x50": 68200,
+      "fragments_x200": 145000,
+      "noise_vertices_x300": 408000,
+      "long_diagonals_x150": 150,
+      "component_passthroughs_x300": 2400
+    }
+  },
+  "violations_sample": {
+    "non_45_segments": [],
+    "long_diagonal_segments": [
+      {
+        "id": "5bd99643f5f4fa6f",
+        "net": "M1_PWM_C",
+        "layer": "Bottom Layer",
+        "angle_deg": 45.0,
+        "length_mm": 3.448
+      }
+    ],
+    "component_passthroughs": [
+      {
+        "component": "UART_4P",
+        "component_id": "a48c5c94dc6ccd2e",
+        "layer": "Top Layer",
+        "line_id": "2786235dbb497ee1",
+        "net": "$4N675",
+        "center_dist_mm": 0.013,
+        "line_length_mm": 4.17
+      },
+      {
+        "component": "LED2_R",
+        "component_id": "dead2d11d8bc6a7e",
+        "layer": "Top Layer",
+        "line_id": "0485c30c8a544c73",
+        "net": "ENC1_SDA",
+        "center_dist_mm": 0.217,
+        "line_length_mm": 4.07
+      },
+      {
+        "component": "8MHz",
+        "component_id": "8d1698ba8e9e6e9e",
+        "layer": "Bottom Layer",
+        "line_id": "bfb763164f251248",
+        "net": "GND",
+        "center_dist_mm": 0.001,
+        "line_length_mm": 1.19
+      },
+      {
+        "component": "12V",
+        "component_id": "0956f6a1c6493f64",
+        "layer": "Top Layer",
+        "line_id": "4cd1842f2edda05d",
+        "net": "M0_NRESET",
+        "center_dist_mm": 0.315,
+        "line_length_mm": 2.18
+      },
+      {
+        "component": "SGM321",
+        "component_id": "f81079f88067eeb5",
+        "layer": "Bottom Layer",
+        "line_id": "fa24e8cdbf8ec909",
+        "net": "AGND",
+        "center_dist_mm": 0.0,
+        "line_length_mm": 3.08
+      },
+      {
+        "component": "BOOT0",
+        "component_id": "c1e7e6a9c1f3f18f",
+        "layer": "Top Layer",
+        "line_id": "bb8194f447afe3eb",
+        "net": "ENC0_SCL",
+        "center_dist_mm": 0.127,
+        "line_length_mm": 2.59
+      },
+      {
+        "component": "KEY1",
+        "component_id": "e0dd8089566b955a",
+        "layer": "Top Layer",
+        "line_id": "b0bd4fc500025f29",
+        "net": "LED_1",
+        "center_dist_mm": 0.065,
+        "line_length_mm": 3.73
+      },
+      {
+        "component": "LED1_B",
+        "component_id": "3f3e467e5d954826",
+        "layer": "Top Layer",
+        "line_id": "798c155c174f5b42",
+        "net": "UART_RX",
+        "center_dist_mm": 0.116,
+        "line_length_mm": 1.91
+      }
+    ],
+    "acute_foldbacks": [
+      {
+        "net": "GND",
+        "layer": "Bottom Layer",
+        "xy_mm": [
+          38.628,
+          25.225
+        ],
+        "turn_deg": 135.0,
+        "seg_lengths_mm": [
+          0.7341,
+          0.2443
+        ]
+      },
+      {
+        "net": "3V3",
+        "layer": "Bottom Layer",
+        "xy_mm": [
+          56.82,
+          10.363
+        ],
+        "turn_deg": 134.96,
+        "seg_lengths_mm": [
+          1.013,
+          0.4115
+        ]
+      },
+      {
+        "net": "AGND",
+        "layer": "Bottom Layer",
+        "xy_mm": [
+          16.332,
+          28.214
+        ],
+        "turn_deg": 135.08,
+        "seg_lengths_mm": [
+          0.8636,
+          0.5101
+        ]
+      },
+      {
+        "net": "AGND",
+        "layer": "Bottom Layer",
+        "xy_mm": [
+          21.699,
+          22.601
+        ],
+        "turn_deg": 135.04,
+        "seg_lengths_mm": [
+          0.3099,
+          0.995
+        ]
+      },
+      {
+        "net": "ADC_M0_IA",
+        "layer": "Bottom Layer",
+        "xy_mm": [
+          23.101,
+          24.6
+        ],
+        "turn_deg": 135.0,
+        "seg_lengths_mm": [
+          0.4496,
+          0.6645
+        ]
+      },
+      {
+        "net": "M1_EN",
+        "layer": "Top Layer",
+        "xy_mm": [
+          43.053,
+          19.799
+        ],
+        "turn_deg": 134.19,
+        "seg_lengths_mm": [
+          0.8255,
+          0.0503
+        ]
+      },
+      {
+        "net": "5V",
+        "layer": "Bottom Layer",
+        "xy_mm": [
+          20.3,
+          29.85
+        ],
+        "turn_deg": 135.0,
+        "seg_lengths_mm": [
+          0.8738,
+          1.1064
+        ]
+      },
+      {
+        "net": "GND",
+        "layer": "Top Layer",
+        "xy_mm": [
+          46.942,
+          8.29
+        ],
+        "turn_deg": 135.05,
+        "seg_lengths_mm": [
+          0.0117,
+          0.8621
+        ]
+      },
+      {
+        "net": "VREF_1V65",
+        "layer": "Bottom Layer",
+        "xy_mm": [
+          54.399,
+          21.052
+        ],
+        "turn_deg": 135.0,
+        "seg_lengths_mm": [
+          0.291,
+          0.9931
+        ]
+      },
+      {
+        "net": "VREF_1V65",
+        "layer": "Inner2",
+        "xy_mm": [
+          4.699,
+          31.75
+        ],
+        "turn_deg": 135.0,
+        "seg_lengths_mm": [
+          0.889,
+          0.1796
+        ]
+      },
+      {
+        "net": "A3V3",
+        "layer": "Inner2",
+        "xy_mm": [
+          9.246,
+          27.051
+        ],
+        "turn_deg": 135.0,
+        "seg_lengths_mm": [
+          0.7184,
+          1.2192
+        ]
+      },
+      {
+        "net": "M0_NFAULT",
+        "layer": "Top Layer",
+        "xy_mm": [
+          20.244,
+          20.015
+        ],
+        "turn_deg": 135.0,
+        "seg_lengths_mm": [
+          1.8034,
+          0.4311
+        ]
+      }
+    ],
+    "return_vias_over_1mm": [
+      {
+        "id": "f711d2234d3c4efe",
+        "net": "USB_DP",
+        "xy_mm": [
+          46.6344,
+          13.7668
+        ],
+        "nearest_gnd_via_mm": 1.016
+      },
+      {
+        "id": "363027b45ddbafbb",
+        "net": "USB_DM",
+        "xy_mm": [
+          47.9552,
+          14.7828
+        ],
+        "nearest_gnd_via_mm": 1.466
+      },
+      {
+        "id": "c25a09ca5d70ad4e",
+        "net": "$4N666",
+        "xy_mm": [
+          11.5316,
+          10.0584
+        ],
+        "nearest_gnd_via_mm": 1.295
+      },
+      {
+        "id": "7f80daab575ca2e8",
+        "net": "$4N667",
+        "xy_mm": [
+          13.8684,
+          10.0584
+        ],
+        "nearest_gnd_via_mm": 1.295
+      },
+      {
+        "id": "b8eb34838503f9ab",
+        "net": "$4N666",
+        "xy_mm": [
+          23.7744,
+          5.9436
+        ],
+        "nearest_gnd_via_mm": 2.584
+      },
+      {
+        "id": "cb3187ffa15401d9",
+        "net": "M0_SHUNT_A",
+        "xy_mm": [
+          12.1412,
+          29.6672
+        ],
+        "nearest_gnd_via_mm": 1.19
+      },
+      {
+        "id": "eb77eefa6ccc3214",
+        "net": "$3N945",
+        "xy_mm": [
+          10.2616,
+          24.384
+        ],
+        "nearest_gnd_via_mm": 3.481
+      },
+      {
+        "id": "a22400933b7d6686",
+        "net": "$3N945",
+        "xy_mm": [
+          9.3472,
+          24.384
+        ],
+        "nearest_gnd_via_mm": 3.719
+      },
+      {
+        "id": "bd8fe1246596abe8",
+        "net": "$5N394",
+        "xy_mm": [
+          50.4444,
+          18.4912
+        ],
+        "nearest_gnd_via_mm": 2.237
+      },
+      {
+        "id": "38c81b2ab1d8f54d",
+        "net": "$5N394",
+        "xy_mm": [
+          50.4444,
+          17.5768
+        ],
+        "nearest_gnd_via_mm": 2.964
+      },
+      {
+        "id": "721ac55ca4b11036",
+        "net": "$5N398",
+        "xy_mm": [
+          52.3748,
+          21.7703
+        ],
+        "nearest_gnd_via_mm": 3.25
+      },
+      {
+        "id": "d2bb815ba66c7428",
+        "net": "$5N398",
+        "xy_mm": [
+          52.3748,
+          22.7076
+        ],
+        "nearest_gnd_via_mm": 2.496
+      },
+      {
+        "id": "f473f24976b99203",
+        "net": "BUS_IN",
+        "xy_mm": [
+          13.589,
+          37.3888
+        ],
+        "nearest_gnd_via_mm": 3.737
+      },
+      {
+        "id": "7a0b3d4498b23431",
+        "net": "BUS_IN",
+        "xy_mm": [
+          13.589,
+          35.1536
+        ],
+        "nearest_gnd_via_mm": 3.737
+      },
+      {
+        "id": "dade3e198e804d67",
+        "net": "BUS_IN",
+        "xy_mm": [
+          15.3416,
+          35.3568
+        ],
+        "nearest_gnd_via_mm": 3.709
+      },
+      {
+        "id": "2c8dccc9e80aa936",
+        "net": "BUS_IN",
+        "xy_mm": [
+          17.3736,
+          35.3568
+        ],
+        "nearest_gnd_via_mm": 3.069
+      },
+      {
+        "id": "08a1a6b8d7acae30",
+        "net": "BUS_IN",
+        "xy_mm": [
+          18.6436,
+          35.3568
+        ],
+        "nearest_gnd_via_mm": 2.868
+      },
+      {
+        "id": "ff5b3779616ee131",
+        "net": "BUS_IN",
+        "xy_mm": [
+          15.8496,
+          29.7688
+        ],
+        "nearest_gnd_via_mm": 1.068
+      },
+      {
+        "id": "971ce4be5316684b",
+        "net": "BUS_IN",
+        "xy_mm": [
+          12.3952,
+          17.272
+        ],
+        "nearest_gnd_via_mm": 1.247
+      },
+      {
+        "id": "e3e38de68cf4d72f",
+        "net": "BUS_IN",
+        "xy_mm": [
+          12.3952,
+          26.7716
+        ],
+        "nearest_gnd_via_mm": 2.233
+      }
+    ]
+  }
+}

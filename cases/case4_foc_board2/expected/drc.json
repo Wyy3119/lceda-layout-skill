@@ -1,0 +1,10 @@
+{
+  "tool": "cli_bridge.py --drc",
+  "version": "4.1.128",
+  "board": "PCB2",
+  "durationMs": 22012,
+  "repourOk": 29,
+  "repourErr": null,
+  "passed": true,
+  "detail": null
+}

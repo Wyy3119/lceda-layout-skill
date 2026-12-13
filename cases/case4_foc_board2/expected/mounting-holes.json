@@ -1,0 +1,35 @@
+{
+  "passed": true,
+  "source": "Drill_NPTH_Through.DRL",
+  "mounting_holes": 4,
+  "non_plated": true,
+  "locked": true,
+  "x_y_diameter_mm": [
+    [
+      3.59994,
+      3.59994,
+      3.19989
+    ],
+    [
+      58.39993,
+      3.59994,
+      3.19989
+    ],
+    [
+      3.59994,
+      38.39997,
+      3.19989
+    ],
+    [
+      58.39993,
+      38.39997,
+      3.19989
+    ]
+  ],
+  "pitch_mm": [
+    54.8,
+    34.8
+  ],
+  "corner_offset_mm": 3.6,
+  "copper_visibility_saved": true
+}
