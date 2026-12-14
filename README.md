@@ -74,6 +74,16 @@ curl -fsSL https://raw.githubusercontent.com/staystrongluo-eng/lceda-layout-skil
   </tr>
 </table>
 
+**FOC_LL Board2 的重布线由 GPT-6.3 Astra 完成**
+
+| 顶层 · 双路驱动 | 底层 · 主控 |
+|:---:|:---:|
+| [![FOC 六层板顶层布线](cases/case4_foc_board2/images/top.png)](cases/case4_foc_board2/images/top.png) | [![FOC 六层板底层布线](cases/case4_foc_board2/images/bottom.png)](cases/case4_foc_board2/images/bottom.png) |
+
+62 × 42 mm · 133 个元件 · [可编辑工程](cases/case4_foc_board2/input/FOC_LL_Board2.zip) · [前后对比](cases/case4_foc_board2/) · [严格 DRC](cases/case4_foc_board2/expected/drc.json)
+
+发布副本通过嘉立创严格 DRC 和 Gerber 一致性检查。打样前仍需复核回流孔距离和盘中孔工艺。
+
 ### Case 2：4 层平衡小车 AI 控制板（`AI HEAD v1.1` · 旧版，非最新版测试）
 
 <table>
@@ -88,18 +98,6 @@ curl -fsSL https://raw.githubusercontent.com/staystrongluo-eng/lceda-layout-skil
     <td width="33%" align="center"><img src="docs/images/case2_car_pcb_layout.png" alt="Case 2 2D Layout" width="100%" /></td>
   </tr>
 </table>
-
-### [Case 4 · FOC_LL Board2 六层板重布线](cases/case4_foc_board2/)
-
-**FOC_LL Board2 的重布线由 GPT-6.3 Astra 完成**
-
-| 顶层 · 双路驱动 | 底层 · 主控 |
-|:---:|:---:|
-| [![FOC 六层板顶层布线](cases/case4_foc_board2/images/top.png)](cases/case4_foc_board2/images/top.png) | [![FOC 六层板底层布线](cases/case4_foc_board2/images/bottom.png)](cases/case4_foc_board2/images/bottom.png) |
-
-62 × 42 mm · 133 个元件 · [可编辑工程](cases/case4_foc_board2/input/FOC_LL_Board2.zip) · [前后对比](cases/case4_foc_board2/) · [严格 DRC](cases/case4_foc_board2/expected/drc.json)
-
-发布副本通过嘉立创严格 DRC 和 Gerber 一致性检查。打样前仍需复核回流孔距离和盘中孔工艺。
 
 ## 官方 CLI 接入与职责分工
 
@@ -179,14 +177,14 @@ python skills/lceda-sch-rules/scripts/check_sch_rules.py <工程目录或单张.
 python -m unittest discover -s tests -v
 ```
 
-## 4 个测试案例与预期结果
+## 测试案例与预期结果
 
 | 案例目录 | 定位 | 预期结果 |
 |---|---|---|
 | `cases/case1_dual_foc_6layer/` | 真实已打样 6 层双路 FOC 板（`FOC_LL`，62.00 × 42.00 mm，由 Gemini 4 Neon 超高 + Google Antigravity 完成设计） | 原生解析 27,029 条记录 0 错误；检出 725 段 `<0.5 mm` 碎线段、48 处 90° 拐角、12 处锐角回折、1 段 `>3 mm` 长斜线与 8 处穿器件中心（代价分 `656,534.5`）；Gerber 闸门 100% 一致通过；本机 `lceda-pro 4.1.128` 严格 DRC 通过（`cli_case1_drc.json`，6194 ms） |
+| [FOC_LL Board2（Case 1 重布线）](cases/case4_foc_board2/) | 在原双路 FOC 的独立板副本上重新布线 | 1,834 → 1,352 段，短于 0.5 mm 的线段 725 → 0，T 型分叉 18 → 0。29 区覆铜重建，432 个过孔与 Gerber 一致 |
 | `cases/case2_buck_mcu_4layer/` | 4 层 ESP32-S3 + SY8089AAAC 平衡小车 AI 控制板（`64.00 × 39.20 mm`，旧版，非最新版测试） | 原生解析 16,512 条记录 0 错误，Inner1/Inner2 信号线为 0（符合 `RT-04`）；检出 22 段非 45° 走线、30 段 `>3 mm` 长斜线、16 处穿器件中心、326 段 `<0.5 mm` 碎线、25 处 90° 拐角与 13 个 T 型节点（代价分 `366,842.19`）；本机 `lceda-pro 4.1.128` 6 块覆铜重建 + 严格 DRC 通过（`cli_case2_drc.json`，14979 ms） |
 | `cases/case3_conflict_recovery/` | DRC 拥堵聚类与 2 次熔断恢复用例 | 5 条违规去重为 4 条、识别拥堵区并标记 `rip_up_and_reroute`，迭代 `4→4→4` 触发熔断回滚（已实测产出 `triage_breaker_report.json`） |
-| [Case 4 · FOC Board2](cases/case4_foc_board2/) | 在原双路 FOC 的独立板副本上重新布线 | 1,834 → 1,352 段，短于 0.5 mm 的线段 725 → 0，T 型分叉 18 → 0。29 区覆铜重建，432 个过孔与 Gerber 一致 |
 
 ## 验收与实测
 
