@@ -61,6 +61,8 @@ curl -fsSL https://raw.githubusercontent.com/staystrongluo-eng/lceda-layout-skil
 
 ### Case 1：6 层双路 FOC 板（`FOC_LL v1.0`）
 
+**FOC_LL Board1 的布线由 Gemini 4 Neon 完成**
+
 <table>
   <tr>
     <th width="33%" align="center">3D 顶层渲染（双路驱动 + 功率区）</th>
