@@ -24,6 +24,7 @@ description: 嘉立创EDA专业版全品类工程级绘板与审板 Skill（渐�
 | 工业总线 / 隔离通信 / 车载强抗扰板（RS485/CAN-FD/PoE/抛负载） | `references/industrial_auto.md` | GDT→退耦→TVS 三级防护顺序、隔离器全层净空、PE 机壳地单点泄放、车载抛负载与 120 Ω 差分 |
 | 常规布局摆件、ESD/天线/退耦/DFM/嘉立创工艺/机械/板边/调试口 | `references/ei_dfm_mech.md` | 开尔文采样、TVS 串联顺序、天线/电感净空、Via→Cap→Pin、DFM/DFA、嘉立创经济工艺防加价、板边/热隔离/DFT、4 类模块速查 |
 | 跑原生解析、评分、DRC 2 次熔断、官方 CLI 或 Gerber 闸门 | `references/cli_workflow.md` | P1–P4 质检流水线、`lceda-pro` CLI 命令与 5 项实测陷阱 |
+| 画图、整理或审查嘉立创EDA原理图（图幅、分区框、标题、线色与端口） | `skills/lceda-sch-rules/SKILL.md` | 独立原理图画图规范 Skill（`SCH-*` 命名空间 + `scripts/check_sch_rules.py` 自动体检），与 PCB 规则零冲突 |
 
 ```markdown
 ### [Phase X 完成回执]

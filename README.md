@@ -26,6 +26,7 @@
 | **[`references/industrial_auto.md`](references/industrial_auto.md)** | **按需模块：工业总线与车载抗扰** | RS485/CAN-FD/PoE/车载抛负载 GDT→退耦→TVS 三级防护、隔离器全层净空、PE 机壳地单点泄放与 120 Ω 差分 |
 | **[`references/ei_dfm_mech.md`](references/ei_dfm_mech.md)** | **按需模块：常规电气/DFM/结构** | 开尔文采样、TVS/ESD 串联顺序、天线与电感净空、Via→Cap→Pin、DFM/DFA、嘉立创经济工艺防加价、板边/热隔离/DFT 与 4 类高频模块速查 |
 | **[`references/cli_workflow.md`](references/cli_workflow.md)** | **按需模块：质检与 CLI 闭环** | P1–P4 原生质检流水线、`lceda-pro` 官方 CLI 调用命令与 5 项实测避坑指南 |
+| **[`skills/lceda-sch-rules/SKILL.md`](skills/lceda-sch-rules/SKILL.md)** | **独立 Skill：原理图画图规范** | 嘉立创EDA专业版 A4 分页分区框、编号标题、栅格节距、电源红粗线与正交走线、0 贴脚符号化端口与分域地、属性精简与 `.esch2` 自动体检脚本（`SCH-*` 独立编号，与 PCB 规则零冲突） |
 | **[`rules/LCEDA-RULES.md`](rules/LCEDA-RULES.md)** | **完整人工规范原文** | 资深硬件工程师全量布板规范与案例细节 |
 | **[`rules/lceda-rules.yaml`](rules/lceda-rules.yaml)** | **机器可读判据（19 条）** | 供 `route_score.py` 读取的自动化评分阈值与规则清单 |
 | **[`tools/`](tools/)** | **原生工具链与 CLI 桥接** | `epru_reader.py` / `route_score.py` / `cli_bridge.py` / `drc_triage.py` / `gerber_gate.py` / `extract_layout.py` |
@@ -36,6 +37,8 @@
 
 ```bash
 npx skills add staystrongluo-eng/lceda-layout-skill
+# 如仅需单独安装原理图画图规范 Skill：
+npx skills add staystrongluo-eng/lceda-layout-skill --skill lceda-sch-rules
 ```
 
 **方式 B：Windows PowerShell 一键安装脚本（免 Node，默认装入 Claude Code，已安装则自动 `git pull` 更新）**
@@ -169,7 +172,10 @@ python tools/drc_triage.py --violations <drc.json> --history 4,4,4 --output tria
 # 5. P4 交付物一致性闸门：Gerber 与原生工程一致性校验
 python tools/gerber_gate.py --board board.json --gerber <gerber.zip> --output gerber_gate_report.json
 
-# 6. 运行全部自动化单元测试（14 项）
+# 6. 原理图画图规范自动体检（检查 .esch2 图幅、分区框、标题、栅格、线色、端口与属性）
+python skills/lceda-sch-rules/scripts/check_sch_rules.py <工程目录或单张.esch2路径>
+
+# 7. 运行全部自动化单元测试（19 项）
 python -m unittest discover -s tests -v
 ```
 

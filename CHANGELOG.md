@@ -2,6 +2,13 @@
 
 本日志记录「立创 EDA 工程级绘板 Skill（`lceda-layout-skill`）」的持续工程迭代、实测归档与缺陷修复，所有里程碑均对应真实 Git Commit 与 Pull Request。
 
+## 2026-12-14 · 新增独立原理图画图规范 Skill（`lceda-sch-rules`）
+
+- 新增独立原理图画图规范 Skill [`skills/lceda-sch-rules/SKILL.md`](skills/lceda-sch-rules/SKILL.md) 与自动化 `.esch2` 体检脚本 [`skills/lceda-sch-rules/scripts/check_sch_rules.py`](skills/lceda-sch-rules/scripts/check_sch_rules.py)：
+  - 全部规则采用独立 `SCH-*` 命名空间（`SCH-SH/BX/PL/WR/NF/LB/AP`），覆盖 A4 图幅与标题栏禁布区、虚线圆角模块分区框与编号标题、5/10 栅格与流向/节距、电源红粗线语义着色与 100% 正交布线、0 贴脚符号化网络端口与分域地、精简属性可见性与位号/网络命名、以及 7 条实测反例拦截项；与现有 PCB 规则、工具链及目录完全解耦零冲突。
+  - 在根 `SKILL.md` §0 按需路由表与 `README.md` 首页文件地图挂载直达入口，支持通过 `npx skills add staystrongluo-eng/lceda-layout-skill --skill lceda-sch-rules` 单独安装。
+  - 新增自动化单元测试 [`tests/test_sch_rules.py`](tests/test_sch_rules.py)，纳入 CI 回归验证。
+
 ## 2026-12-12 · 布线案例归档
 
 - 新增 [Case 4 · FOC_LL Board2](cases/case4_foc_board2/)，收录嘉立创可编辑工程、预览、严格 DRC 摘要、走线评分及 Gerber 一致性报告。按项目维护者署名，本次重布线由 GPT-6.3 完成。
