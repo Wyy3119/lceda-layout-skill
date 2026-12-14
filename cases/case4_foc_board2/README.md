@@ -2,7 +2,7 @@
 
 2026-12-12　·　62 × 42 mm　·　6 层　·　133 个元件
 
-按项目维护者署名，**Board2 的布局调整、重布线、覆铜及复核由 GPT-6.3 完成**。原板由 Gemini 4 Neon（超高）与 Google Antigravity 辅助设计，原板数据见 [Case 1](../case1_dual_foc_6layer/)。本次只发布 Board2 的独立副本，未包含原工程 Board1。
+按项目维护者署名，**Board2 的布局调整、重布线、覆铜及复核由 GPT-6.3 Astra 完成**。原板由 Gemini 4 Neon（超高）与 Google Antigravity 辅助设计，原板数据见 [Case 1](../case1_dual_foc_6layer/)。本次只发布 Board2 的独立副本，未包含原工程 Board1。
 
 [下载可编辑工程](input/FOC_LL_Board2.zip) · [Gerber 核对包](input/gerber.zip) · [严格 DRC](expected/drc.json) · [Gerber 一致性报告](expected/gerber_gate_report.json)
 

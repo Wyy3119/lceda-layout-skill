@@ -91,7 +91,7 @@ curl -fsSL https://raw.githubusercontent.com/staystrongluo-eng/lceda-layout-skil
 
 ### [Case 4 · FOC_LL Board2 六层板重布线](cases/case4_foc_board2/)
 
-**FOC_LL Board2 的重布线由 GPT-6.3 完成**（项目维护者署名）。[Case 1](cases/case1_dual_foc_6layer/) 保留原板的设计署名和测试基线。
+**FOC_LL Board2 的重布线由 GPT-6.3 Astra 完成**
 
 | 顶层 · 双路驱动 | 底层 · 主控 |
 |:---:|:---:|

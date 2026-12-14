@@ -11,7 +11,7 @@
 
 ## 2026-12-12 · 布线案例归档
 
-- 新增 [Case 4 · FOC_LL Board2](cases/case4_foc_board2/)，收录嘉立创可编辑工程、预览、严格 DRC 摘要、走线评分及 Gerber 一致性报告。按项目维护者署名，本次重布线由 GPT-6.3 完成。
+- 新增 [Case 4 · FOC_LL Board2](cases/case4_foc_board2/)，收录嘉立创可编辑工程、预览、严格 DRC 摘要、走线评分及 Gerber 一致性报告。按项目维护者署名，本次重布线由 GPT-6.3 Astra 完成。
 - 保留原 Case 1 的设计署名和基线数据。Board2 采用 v0.5.4 工具链复核。
 
 ## [v0.5.4] - 2026-12-11

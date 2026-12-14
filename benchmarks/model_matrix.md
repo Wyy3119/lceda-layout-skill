@@ -14,4 +14,4 @@
 
 | 模型署名 | 宿主 | 工作范围 | 复现与证据 |
 |---|---|---|---|
-| GPT-6.3 | Codex + 嘉立创 EDA 专业版 CLI | FOC_LL Board2 重布线 | [Case 4](../cases/case4_foc_board2/) · [29 区重建与严格 DRC](../cases/case4_foc_board2/expected/drc.json) |
+| GPT-6.3 Astra | Codex + 嘉立创 EDA 专业版 CLI | FOC_LL Board2 重布线 | [Case 4](../cases/case4_foc_board2/) · [29 区重建与严格 DRC](../cases/case4_foc_board2/expected/drc.json) |
