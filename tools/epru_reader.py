@@ -95,22 +95,50 @@ def _rotate_2d(x: float, y: float, angle_deg: float) -> Tuple[float, float]:
 
 
 def _extract_poly_bbox_mm(path_tokens: List[Any]) -> Optional[Dict[str, float]]:
-    """从 POLY.path 中提取所有坐标点的外接矩形（单位 mm）。"""
+    """从 POLY.path 中提取所有坐标点的外接矩形（单位 mm），兼容 ['R', x, y, w, h, rot, r] 矩形图元。"""
+    if not path_tokens:
+        return None
+    tokens = path_tokens[0] if isinstance(path_tokens[0], list) else path_tokens
+    if len(tokens) >= 5 and tokens[0] == "R" and all(isinstance(v, (int, float)) for v in tokens[1:5]):
+        x0 = float(tokens[1]) * MIL_TO_MM
+        y0 = float(tokens[2]) * MIL_TO_MM
+        w = float(tokens[3]) * MIL_TO_MM
+        h = float(tokens[4]) * MIL_TO_MM
+        rot = float(tokens[5]) if len(tokens) >= 6 and isinstance(tokens[5], (int, float)) else 0.0
+        # 嘉立创 R 矩形以 (x0, y0) 为左上角，向 +X 宽 w、向 -Y 高 h
+        corners_local = [(0.0, 0.0), (w, 0.0), (w, -h), (0.0, -h)]
+        xs_r: List[float] = []
+        ys_r: List[float] = []
+        for lx, ly in corners_local:
+            rx, ry = _rotate_2d(lx, ly, rot)
+            xs_r.append(x0 + rx)
+            ys_r.append(y0 + ry)
+        min_x, max_x = min(xs_r), max(xs_r)
+        min_y, max_y = min(ys_r), max(ys_r)
+        return {
+            "min_x_mm": round(min_x, 4),
+            "min_y_mm": round(min_y, 4),
+            "max_x_mm": round(max_x, 4),
+            "max_y_mm": round(max_y, 4),
+            "width_mm": round(max_x - min_x, 4),
+            "height_mm": round(max_y - min_y, 4),
+        }
+
     xs: List[float] = []
     ys: List[float] = []
     i = 0
-    n = len(path_tokens)
+    n = len(tokens)
     while i < n:
-        tok = path_tokens[i]
-        if isinstance(tok, (int, float)) and i + 1 < n and isinstance(path_tokens[i + 1], (int, float)):
+        tok = tokens[i]
+        if isinstance(tok, (int, float)) and i + 1 < n and isinstance(tokens[i + 1], (int, float)):
             xs.append(float(tok) * MIL_TO_MM)
-            ys.append(float(path_tokens[i + 1]) * MIL_TO_MM)
+            ys.append(float(tokens[i + 1]) * MIL_TO_MM)
             i += 2
         elif tok == "ARC" and i + 3 < n:
             # ["ARC", angle, endX, endY]
-            if isinstance(path_tokens[i + 2], (int, float)) and isinstance(path_tokens[i + 3], (int, float)):
-                xs.append(float(path_tokens[i + 2]) * MIL_TO_MM)
-                ys.append(float(path_tokens[i + 3]) * MIL_TO_MM)
+            if isinstance(tokens[i + 2], (int, float)) and isinstance(tokens[i + 3], (int, float)):
+                xs.append(float(tokens[i + 2]) * MIL_TO_MM)
+                ys.append(float(tokens[i + 3]) * MIL_TO_MM)
             i += 4
         else:
             i += 1
@@ -227,6 +255,14 @@ def parse_epru(input_path: Path) -> Dict[str, Any]:
 
         if rtype == "LAYER":
             lid = body.get("layerId")
+            if lid is None:
+                raw_lid = header.get("id", "")
+                try:
+                    parsed_lid = json.loads(raw_lid) if isinstance(raw_lid, str) else raw_lid
+                    if isinstance(parsed_lid, list) and len(parsed_lid) >= 2:
+                        lid = int(parsed_lid[1])
+                except Exception:
+                    lid = None
             if lid is not None and body.get("use", False):
                 layers[int(lid)] = {
                     "layer_id": int(lid),

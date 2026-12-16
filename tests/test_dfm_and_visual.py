@@ -147,6 +147,15 @@ class TestExtendedDfmAndVisualReport(unittest.TestCase):
         self.assertEqual(stats["collinear_merged"], 1)
         self.assertEqual(stats["parallel_removed"], 1)
 
+    def test_epru_reader_rect_outline_and_layer_header_id(self):
+        """验证 POLY ['R', x, y, w, h, rot, r] 矩形板框与 header=['LAYER', id] 兼容解析。"""
+        bbox = epru_reader._extract_poly_bbox_mm(["R", 10, -35, 3070.8661, 2027.5591, 0, 137.7953])
+        self.assertIsNotNone(bbox)
+        self.assertAlmostEqual(bbox["width_mm"], 78.0, places=2)
+        self.assertAlmostEqual(bbox["height_mm"], 51.5, places=2)
+        self.assertAlmostEqual(bbox["max_y_mm"], -0.889, places=3)
+        self.assertAlmostEqual(bbox["min_y_mm"], -52.389, places=3)
+
 
 if __name__ == "__main__":
     unittest.main()
