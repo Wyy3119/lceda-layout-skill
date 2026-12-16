@@ -1,15 +1,19 @@
 """二次开发新增功能单元测试：覆盖 .epcb2 解析、DFM-01/RT-34/PW-10/RT-23 与 2D 可视化报告。"""
 
 import csv
+import json
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
+import auto_cleaner
 import epru_reader
+import gerber_gate
 import route_score
 import visual_report
 
@@ -86,6 +90,62 @@ class TestExtendedDfmAndVisualReport(unittest.TestCase):
             self.assertIn("<svg id=\"pcbSvg\"", content)
             self.assertIn("DFM-01", content)
             self.assertEqual(res["audit"]["metrics"]["via_in_pad_count"], 27)
+
+    def test_gerber_gate_ignores_standalone_mounting_pads(self):
+        """验证 gerber_gate.py 修复：独立安装孔焊盘 PAD1..PAD4 不再导致器件数误报失败。"""
+        with tempfile.TemporaryDirectory() as td:
+            td_p = Path(td)
+            board_json = td_p / "board.json"
+            board_json.write_text(json.dumps({
+                "source_file": "demo.epro2",
+                "board_outline_mm": {"width_mm": 50.0, "height_mm": 40.0},
+                "summary": {"via_count": 1, "component_count": 2},
+                "components": [{"designator": "U1"}, {"designator": "R1"}],
+            }), encoding="utf-8")
+
+            gerber_zip = td_p / "gerber.zip"
+            with zipfile.ZipFile(gerber_zip, "w") as zf:
+                zf.writestr("Gerber_BoardOutlineLayer.GKO", "%FSLAX45Y45*%\n%MOMM*%\nX0Y0D02*\nX5000000Y4000000D01*\n")
+                zf.writestr("Drill_PTH_Through_Via.DRL", "M48\nMETRIC\nT1C0.3048\n%\nT1\nX10Y10\n")
+                zf.writestr("Gerber_TopLayer.GTL", "G04 top*\n")
+                zf.writestr("FlyingProbeTesting.json", json.dumps({
+                    "components": {
+                        "fields": ["COMPONENT_NO", "COMPONENT_NAME"],
+                        "rows": [[1, "U1"], [2, "R1"], [3, "PAD1"], [4, "PAD2"]],
+                    }
+                }))
+
+            res = gerber_gate.verify_gerber_consistency(board_json, gerber_zip)
+            self.assertTrue(res["passed"])
+            self.assertEqual(res["checks"]["components"]["missing_in_gerber"], [])
+            self.assertEqual(res["checks"]["components"]["ignored_standalone_pads"], ["PAD1", "PAD2"])
+
+    def test_auto_cleaner_removes_stub_and_duplicate_without_breaking_connectivity(self):
+        """验证 auto_cleaner.py 可安全清理悬空微短线头与重叠冗余线，且不误删正常走线。"""
+        board = {
+            "pads": [
+                {"designator": "U1", "pad_num": "1", "net": "SIG", "layer_id": 1, "pad_type": "SMD", "x_mm": 0.0, "y_mm": 0.0, "width_mm": 1.0, "height_mm": 1.0, "angle_deg": 0.0},
+                {"designator": "U2", "pad_num": "1", "net": "SIG", "layer_id": 1, "pad_type": "SMD", "x_mm": 10.0, "y_mm": 0.0, "width_mm": 1.0, "height_mm": 1.0, "angle_deg": 0.0},
+            ],
+            "vias": [],
+            "pours": [],
+        }
+        # 单位 mil: 5mm = 196.85 mil, 10mm = 393.70 mil
+        line_records = [
+            {"id": "l_main1", "body": {"netName": "SIG", "layerId": 1, "width": 10.0, "startX": 0.0, "startY": 0.0, "endX": 196.85, "endY": 0.0}},
+            {"id": "l_main2", "body": {"netName": "SIG", "layerId": 1, "width": 10.0, "startX": 196.85, "startY": 0.0, "endX": 393.7, "endY": 0.0}},
+            # 从中间节点 (5mm, 0) 向外伸出 0.2mm (7.87 mil) 的悬空微短死端（远离两端焊盘）
+            {"id": "l_stub", "body": {"netName": "SIG", "layerId": 1, "width": 10.0, "startX": 196.85, "startY": 0.0, "endX": 196.85, "endY": 7.87}},
+            # 物理重叠在主干上的短冗余双线（perp=1 mil < 0.75*10）
+            {"id": "l_dup", "body": {"netName": "SIG", "layerId": 1, "width": 10.0, "startX": 50.0, "startY": 1.0, "endX": 150.0, "endY": 1.0}},
+        ]
+        deleted, _, stats = auto_cleaner._clean_pcb_line_records(line_records, board)
+        self.assertIn("l_stub", deleted)
+        self.assertIn("l_dup", deleted)
+        self.assertNotIn("l_main1", deleted)
+        self.assertEqual(stats["stubs_removed"], 1)
+        self.assertEqual(stats["collinear_merged"], 1)
+        self.assertEqual(stats["parallel_removed"], 1)
 
 
 if __name__ == "__main__":

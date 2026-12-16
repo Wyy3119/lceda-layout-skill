@@ -90,9 +90,17 @@ def verify_gerber_consistency(board_json_path: Path, gerber_zip_path: Path) -> D
         gko_bbox = _parse_gko_bbox_mm(zf.read(gko_name).decode("utf-8", errors="replace")) if gko_name else None
         via_info = _parse_drl_hits(zf.read(via_drl).decode("utf-8", errors="replace")) if via_drl else {"total_hits": 0, "by_tool_mm": {}}
         fpt_comp_count: Optional[int] = None
+        fpt_designators: set[str] = set()
         if fpt_name:
             fpt_data = json.loads(zf.read(fpt_name).decode("utf-8", errors="replace"))
-            fpt_comp_count = len(fpt_data.get("components", {}).get("rows", []))
+            comp_sec = fpt_data.get("components", {})
+            fpt_rows = comp_sec.get("rows", [])
+            fpt_fields = comp_sec.get("fields", [])
+            fpt_comp_count = len(fpt_rows)
+            name_idx = fpt_fields.index("COMPONENT_NAME") if "COMPONENT_NAME" in fpt_fields else (1 if fpt_rows and len(fpt_rows[0]) > 1 else 0)
+            for row in fpt_rows:
+                if isinstance(row, list) and len(row) > name_idx and row[name_idx]:
+                    fpt_designators.add(str(row[name_idx]).strip())
 
         copper_layers = [n for n in names if n.lower().endswith((".gtl", ".gbl", ".g1", ".g2", ".g3", ".g4"))]
 
@@ -103,7 +111,19 @@ def verify_gerber_consistency(board_json_path: Path, gerber_zip_path: Path) -> D
         outline_ok = dw <= 0.1 and dh <= 0.1
 
     via_ok = via_info["total_hits"] == board_via_count
-    comp_ok = (fpt_comp_count == board_comp_count) if fpt_comp_count is not None else True
+    board_designators = {str(c.get("designator", "")).strip() for c in board.get("components", []) if c.get("designator")}
+    missing_in_gerber: List[str] = []
+    extra_standalone_pads: List[str] = []
+    if fpt_comp_count is None:
+        comp_ok = True
+    elif board_designators and fpt_designators:
+        missing_in_gerber = sorted(board_designators - fpt_designators)
+        extras = sorted(fpt_designators - board_designators)
+        extra_standalone_pads = [x for x in extras if re.match(r"^PAD\d+$", x, re.IGNORECASE)]
+        unexpected_extras = [x for x in extras if x not in extra_standalone_pads]
+        comp_ok = (len(missing_in_gerber) == 0) and (len(unexpected_extras) == 0)
+    else:
+        comp_ok = fpt_comp_count == board_comp_count
 
     return {
         "board_source": board.get("source_file"),
@@ -125,6 +145,8 @@ def verify_gerber_consistency(board_json_path: Path, gerber_zip_path: Path) -> D
                 "passed": comp_ok,
                 "board_component_count": board_comp_count,
                 "flying_probe_component_count": fpt_comp_count,
+                "missing_in_gerber": missing_in_gerber,
+                "ignored_standalone_pads": extra_standalone_pads,
             },
             "copper_layer_files": sorted(copper_layers),
         },
