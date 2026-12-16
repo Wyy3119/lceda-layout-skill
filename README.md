@@ -1,5 +1,10 @@
 # 立创 EDA 工程级绘板 Skill（LCEDA Layout Skill）
 
+> **✨ 本 Fork 分支二次开发增强（已向上游提交 [PR #34](https://github.com/staystrongluo-eng/lceda-layout-skill/pull/34)）**
+> - 详细二次开发说明、技术取舍与复现命令见 👉 **[`SECONDARY_DEV.md`](SECONDARY_DEV.md)**
+> - 核心增量：扩展新版 `.epcb2` 焊盘/铺铜/禁布区解析 → 补齐 `DFM-01`（6 层 FOC 板 **27/27 100% 精确召回**）/`RT-34`/`PW-10`/`RT-23` 4 项 `TODO` 规则 → 原创 2D SVG/HTML 审板报告（`tools/visual_report.py`）与安全走线清理器（`tools/auto_cleaner.py`）→ 修复 `gerber_gate.py` 独立焊盘误报、`POLY "R"` 矩形板框与 `LAYER` 层号 3 处兼容性 Bug（**25/25 单元测试通过**）。
+> - 原项目归属与致谢：上游仓库为 [staystrongluo-eng/lceda-layout-skill](https://github.com/staystrongluo-eng/lceda-layout-skill)。
+
 [![Unit Tests](https://github.com/staystrongluo-eng/lceda-layout-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/staystrongluo-eng/lceda-layout-skill/actions/workflows/ci.yml)
 
 > #嘉立创EDA AI生态热身赛
