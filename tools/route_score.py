@@ -9,9 +9,44 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 from collections import defaultdict
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
+
+
+_SW_NET_RE = re.compile(r"(^|[_-])(SW|LX|PHASE|PH|BUCK_SW|DRV_SW)\d*($|[_-])", re.IGNORECASE)
+
+
+def _point_in_polygon(px: float, py: float, pts: List[List[float]]) -> bool:
+    """射线法判断点 (px, py) 是否落在多边形内部。"""
+    if len(pts) < 3:
+        return False
+    inside = False
+    n = len(pts)
+    j = n - 1
+    for i in range(n):
+        xi, yi = pts[i]
+        xj, yj = pts[j]
+        if ((yi > py) != (yj > py)) and (px < (xj - xi) * (py - yi) / ((yj - yi) or 1e-12) + xi):
+            inside = not inside
+        j = i
+    return inside
+
+
+def _dist_point_to_rotated_pad(px: float, py: float, pad: Dict[str, Any]) -> float:
+    """计算点 (px, py) 到旋转矩形焊盘边界的最短欧氏距离（点在焊盘内返回 0.0）。"""
+    dx = px - float(pad["x_mm"])
+    dy = py - float(pad["y_mm"])
+    rad = math.radians(-float(pad.get("angle_deg", 0.0)))
+    ca, sa = math.cos(rad), math.sin(rad)
+    lx = dx * ca - dy * sa
+    ly = dx * sa + dy * ca
+    hw = float(pad.get("width_mm", 0.0)) * 0.5
+    hh = float(pad.get("height_mm", 0.0)) * 0.5
+    cx = max(-hw, min(hw, lx))
+    cy = max(-hh, min(hh, ly))
+    return math.hypot(lx - cx, ly - cy)
 
 
 def _pt_key(pt: List[float], decimals: int = 3) -> Tuple[float, float]:
@@ -98,10 +133,14 @@ def evaluate_board(board: Dict[str, Any], rules: Dict[str, Any]) -> Dict[str, An
     noise_dist = float(rule_map.get("RT-25", {}).get("阈值", 2.0))
     passthrough_dist = float(rule_map.get("RT-33", {}).get("阈值", 0.35))
     return_via_max = float(rule_map.get("L18", {}).get("阈值", 1.0))
+    sw_max_area_mm2 = float(rule_map.get("PW-10", {}).get("阈值", 100.0))
+    parallel_w_factor = float(rule_map.get("RT-23", {}).get("阈值", 2.0))
 
     lines = board.get("lines", [])
     vias = board.get("vias", [])
     components = board.get("components", [])
+    pads = board.get("pads", [])
+    pours = board.get("pours", [])
     layer_names = {l["layer_id"]: l["layer_name"] for l in board.get("layers", [])}
 
     # 1. 线段级统计（方向、长斜拉线、碎片段、分层）
@@ -241,7 +280,167 @@ def evaluate_board(board: Dict[str, Any], rules: Dict[str, Any]) -> Dict[str, An
     for ln in lines:
         net_seg_counts[ln["net"]] += 1
 
-    # 6. §5.1 加权走线代价分（含长斜拉线 RT-11B 与穿器件内部走线 RT-33）
+    # 5.1 DFM-01: 盘中孔检测（Via-in-Pad，仅核查未声明树脂塞孔时的 SMD 贴片焊盘）
+    smd_pads = [pd for pd in pads if str(pd.get("pad_type", "SMD")).upper() == "SMD"]
+    via_in_pad_violations: List[Dict[str, Any]] = []
+    for v in vias:
+        vx = float(v["x_mm"])
+        vy = float(v["y_mm"])
+        hole_r = float(v.get("hole_mm", 0.3)) * 0.5
+        for pd in smd_pads:
+            pw = float(pd.get("width_mm", 0.0))
+            ph = float(pd.get("height_mm", 0.0))
+            max_span = max(pw, ph) + hole_r + 0.5
+            if abs(vx - float(pd["x_mm"])) > max_span or abs(vy - float(pd["y_mm"])) > max_span:
+                continue
+            if _dist_point_to_rotated_pad(vx, vy, pd) <= hole_r + 0.01:
+                via_in_pad_violations.append({
+                    "rule_id": "DFM-01",
+                    "severity": "P0",
+                    "designator": pd.get("designator", ""),
+                    "pad_num": pd.get("pad_num", ""),
+                    "net": v.get("net") or pd.get("net", ""),
+                    "layer": layer_names.get(int(pd.get("layer_id", 1)), f"Layer_{pd.get('layer_id', 1)}"),
+                    "via_id": v.get("id", ""),
+                    "via_xy_mm": [round(vx, 4), round(vy, 4)],
+                    "hole_mm": round(hole_r * 2.0, 4),
+                    "pad_size_mm": [round(pw, 3), round(ph, 3)],
+                })
+
+    # 5.2 RT-34: 悬空死端线头检测（图论度=1且未落于焊盘、过孔或同网铺铜内的端点）
+    dangling_stubs: List[Dict[str, Any]] = []
+    if pads:
+        pads_by_layer: Dict[int, List[Dict[str, Any]]] = defaultdict(list)
+        tht_pads: List[Dict[str, Any]] = []
+        for pd in pads:
+            if str(pd.get("pad_type", "")).upper() == "THT":
+                tht_pads.append(pd)
+            else:
+                pads_by_layer[int(pd.get("layer_id", 1))].append(pd)
+        pours_by_net_layer: Dict[Tuple[str, int], List[Dict[str, Any]]] = defaultdict(list)
+        for pr in pours:
+            pours_by_net_layer[(str(pr.get("net", "")), int(pr.get("layer_id", 0)))].append(pr)
+        vias_by_net: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+        for v in vias:
+            vias_by_net[str(v.get("net", ""))].append(v)
+
+        for (net, lid), graph in adj.items():
+            lname = layer_names.get(lid, f"Layer_{lid}")
+            cand_pads = pads_by_layer.get(lid, []) + tht_pads
+            cand_vias = vias_by_net.get(net, []) if net else vias
+            cand_pours = pours_by_net_layer.get((net, lid), [])
+            for pt, neighbors in graph.items():
+                if len(neighbors) != 1:
+                    continue
+                px, py = pt
+                anchored = False
+                for v in cand_vias:
+                    vr = max(float(v.get("diameter_mm", 0.6)) * 0.5, 0.25) + 0.15
+                    if math.hypot(px - float(v["x_mm"]), py - float(v["y_mm"])) <= vr:
+                        anchored = True
+                        break
+                if not anchored:
+                    for pd in cand_pads:
+                        if net and pd.get("net") and pd.get("net") != net:
+                            continue
+                        if _dist_point_to_rotated_pad(px, py, pd) <= 0.15:
+                            anchored = True
+                            break
+                if not anchored:
+                    for pr in cand_pours:
+                        bb = pr.get("bbox_mm")
+                        if bb and (bb["min_x_mm"] - 0.1 <= px <= bb["max_x_mm"] + 0.1 and bb["min_y_mm"] - 0.1 <= py <= bb["max_y_mm"] + 0.1):
+                            if _point_in_polygon(px, py, pr.get("points_mm", [])):
+                                anchored = True
+                                break
+                if not anchored:
+                    _, ln = neighbors[0]
+                    dangling_stubs.append({
+                        "rule_id": "RT-34",
+                        "severity": "P1",
+                        "net": net,
+                        "layer": lname,
+                        "xy_mm": [px, py],
+                        "line_id": ln["id"],
+                        "length_mm": round(float(ln["length_mm"]), 3),
+                    })
+
+    # 5.3 PW-10: DC-DC 功率回路 SW 节点铜皮面积检测（上限 100 mm²）
+    sw_pour_violations: List[Dict[str, Any]] = []
+    sw_pours_measured: List[Dict[str, Any]] = []
+    for pr in pours:
+        net_s = str(pr.get("net", ""))
+        name_s = str(pr.get("name", ""))
+        if _SW_NET_RE.search(net_s) or _SW_NET_RE.search(name_s):
+            area = round(float(pr.get("area_mm2", 0.0)), 2)
+            entry = {
+                "rule_id": "PW-10",
+                "severity": "P1",
+                "pour_id": pr.get("id", ""),
+                "net": net_s,
+                "name": name_s,
+                "layer": layer_names.get(int(pr.get("layer_id", 0)), f"Layer_{pr.get('layer_id', 0)}"),
+                "area_mm2": area,
+                "limit_mm2": sw_max_area_mm2,
+            }
+            sw_pours_measured.append(entry)
+            if area > sw_max_area_mm2:
+                sw_pour_violations.append(entry)
+
+    # 5.4 RT-23: 同网同层并行冗余走线检测（间距 < 2W 且重叠 >= 0.5 mm）
+    parallel_redundant_traces: List[Dict[str, Any]] = []
+    lines_by_net_layer: Dict[Tuple[str, int], List[Dict[str, Any]]] = defaultdict(list)
+    for ln in lines:
+        if ln.get("net") and float(ln["length_mm"]) >= 0.5:
+            lines_by_net_layer[(str(ln["net"]), int(ln["layer_id"]))].append(ln)
+
+    for (net, lid), segs in lines_by_net_layer.items():
+        if len(segs) < 2:
+            continue
+        lname = layer_names.get(lid, f"Layer_{lid}")
+        n_segs = len(segs)
+        for i in range(n_segs):
+            s1 = segs[i]
+            x1, y1 = float(s1["start_mm"][0]), float(s1["start_mm"][1])
+            x2, y2 = float(s1["end_mm"][0]), float(s1["end_mm"][1])
+            l1 = float(s1["length_mm"])
+            ux, uy = (x2 - x1) / l1, (y2 - y1) / l1
+            a1 = float(s1["angle_deg"])
+            w1 = max(float(s1.get("width_mm", 0.2)), 0.12)
+            p1a, p1b = _pt_key(s1["start_mm"]), _pt_key(s1["end_mm"])
+            for j in range(i + 1, n_segs):
+                s2 = segs[j]
+                a2 = float(s2["angle_deg"])
+                ang_diff = abs(a1 - a2)
+                if min(ang_diff, 180.0 - ang_diff) > 2.0:
+                    continue
+                p2a, p2b = _pt_key(s2["start_mm"]), _pt_key(s2["end_mm"])
+                if p1a in (p2a, p2b) or p1b in (p2a, p2b):
+                    continue
+                sx2, sy2 = float(s2["start_mm"][0]), float(s2["start_mm"][1])
+                ex2, ey2 = float(s2["end_mm"][0]), float(s2["end_mm"][1])
+                # 计算 s2 端点在 s1 坐标系中的投影与法向距离
+                perp = abs((sx2 - x1) * (-uy) + (sy2 - y1) * ux)
+                max_sep = parallel_w_factor * max(w1, float(s2.get("width_mm", 0.2)))
+                if perp <= 0.005 or perp >= max_sep:
+                    continue
+                t_a = (sx2 - x1) * ux + (sy2 - y1) * uy
+                t_b = (ex2 - x1) * ux + (ey2 - y1) * uy
+                lo, hi = (t_a, t_b) if t_a <= t_b else (t_b, t_a)
+                overlap = min(l1, hi) - max(0.0, lo)
+                if overlap >= 0.5:
+                    parallel_redundant_traces.append({
+                        "rule_id": "RT-23",
+                        "severity": "P1",
+                        "net": net,
+                        "layer": lname,
+                        "line_ids": [s1["id"], s2["id"]],
+                        "perp_dist_mm": round(perp, 3),
+                        "overlap_mm": round(overlap, 3),
+                        "xy_mm": [round((x1 + x2) * 0.5, 3), round((y1 + y2) * 0.5, 3)],
+                    })
+
+    # 6. §5.1 加权走线代价分（含长斜拉线 RT-11B、穿器件 RT-33 及新增 DFM/EMI 规则）
     total_bends = bends_45 + bends_90 + len(bends_acute_foldback)
     fatal_angle_count = len(non_45_segments) + bends_90 + len(bends_acute_foldback)
     cost_breakdown = {
@@ -252,6 +451,10 @@ def evaluate_board(board: Dict[str, Any], rules: Dict[str, Any]) -> Dict[str, An
         "noise_vertices_x300": noise_vertices * 300,
         "long_diagonals_x150": len(long_diagonal_segments) * 150,
         "component_passthroughs_x300": len(component_passthroughs) * 300,
+        "via_in_pad_x400": len(via_in_pad_violations) * 400,
+        "dangling_stubs_x350": len(dangling_stubs) * 350,
+        "sw_pour_oversize_x500": len(sw_pour_violations) * 500,
+        "parallel_redundant_x200": len(parallel_redundant_traces) * 200,
     }
     total_cost = round(sum(cost_breakdown.values()), 2)
 
@@ -280,6 +483,10 @@ def evaluate_board(board: Dict[str, Any], rules: Dict[str, Any]) -> Dict[str, An
             "return_via_le_1mm_pct": round(100.0 * vias_within_1mm / len(non_gnd_vias), 2) if non_gnd_vias else 100.0,
             "agnd_segment_count": net_seg_counts.get("AGND", 0),
             "pgnd_segment_count": net_seg_counts.get("PGND", 0),
+            "via_in_pad_count": len(via_in_pad_violations),
+            "dangling_stub_count": len(dangling_stubs),
+            "sw_pour_oversize_count": len(sw_pour_violations),
+            "parallel_redundant_count": len(parallel_redundant_traces),
         },
         "cost_score": {
             "total": total_cost,
@@ -291,6 +498,11 @@ def evaluate_board(board: Dict[str, Any], rules: Dict[str, Any]) -> Dict[str, An
             "component_passthroughs": component_passthroughs[:20],
             "acute_foldbacks": bends_acute_foldback[:20],
             "return_vias_over_1mm": vias_over_1mm[:20],
+            "via_in_pad": via_in_pad_violations[:50],
+            "dangling_stubs": dangling_stubs[:50],
+            "sw_pour_oversize": sw_pour_violations[:20],
+            "sw_pours_measured": sw_pours_measured[:20],
+            "parallel_redundant_traces": parallel_redundant_traces[:30],
         },
     }
 
