@@ -66,10 +66,10 @@ rules:
   - id: "RT-23"
     判据: "同一网络在同一层禁止并行冗余走线（间距 < 2W）"
     单位: "W"
-    阈值: "TODO"
+    阈值: 2.0
     证据字段: "lines[].net, lines[].layer, lines[].segments"
     来源§: "§5 RT-23"
-    status: todo
+    status: active
 
   - id: "RT-32"
     判据: "禁止焊盘长边垂直 T 字形引出，须沿长轴短边中心引出"
@@ -85,7 +85,7 @@ rules:
     阈值: 0
     证据字段: "lines[].endpoints, pads[], vias[]"
     来源§: "SKILL §3.4"
-    status: todo
+    status: active
 
   - id: "PL-22"
     判据: "相邻器件丝印外框禁止重叠"
@@ -117,7 +117,7 @@ rules:
     阈值: 100.0
     证据字段: "pours[].net, pours[].area_mm2"
     来源§: "§6 / SKILL §3.3"
-    status: todo
+    status: active
 
   - id: "DFM-01"
     判据: "未声明树脂塞孔工艺时，严禁在贴片焊盘（0402/0603/QFN/BGA）内部直接打过孔（Via-in-Pad）"
@@ -125,7 +125,7 @@ rules:
     阈值: 0
     证据字段: "vias[].xy_mm, pads[].bbox_mm, pads[].type"
     来源§: "SKILL §3.5"
-    status: todo
+    status: active
 
   - id: "DFM-02"
     判据: "位号与极性丝印严禁与裸露焊盘或开窗过孔重叠，确保焊接与维修可读性"

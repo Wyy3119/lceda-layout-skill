@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -206,8 +207,21 @@ def run_drc_and_repour(
         close_session(cli_path, session_id, destroy=headless)
 
 
+def detect_default_cli() -> str:
+    """自动优先从系统 PATH 中查找 lceda-pro，再回退常见安装路径。"""
+    found = shutil.which("lceda-pro")
+    if found:
+        return found
+    if os.name == "nt":
+        for cand in (r"D:\lceda-pro\lceda-pro.exe", r"D:\app\lceda-pro\lceda-pro.exe", r"C:\Program Files\LCEDA-Pro\lceda-pro.exe"):
+            if Path(cand).exists():
+                return cand
+        return r"D:\lceda-pro\lceda-pro.exe"
+    return "lceda-pro"
+
+
 def main() -> None:
-    default_cli = r"D:\app\lceda-pro\lceda-pro.exe" if os.name == "nt" else "lceda-pro"
+    default_cli = detect_default_cli()
     parser = argparse.ArgumentParser(description="嘉立创EDA专业版官方 lceda-pro CLI 桥接工具")
     parser.add_argument("--cli", default=default_cli, help="lceda-pro 可执行文件路径")
     parser.add_argument("--doctor", action="store_true", help="检查本机 lceda-pro CLI 连通性与版本")

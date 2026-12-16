@@ -21,8 +21,21 @@ MIL_TO_MM = 0.0254
 
 
 def _iter_epru_lines(input_path: Path) -> Tuple[str, List[str], Dict[str, Any]]:
-    """读取 .epro2 / .epru / .eprj3 内的文本记录行与项目元信息。"""
+    """读取 .epro2 / .epru / .epcb2 / .eprj3 / .zip 内的文本记录行与项目元信息。"""
     meta: Dict[str, Any] = {}
+    if input_path.suffix.lower() in (".eprj3", ".eprj2", ".eprj") and input_path.is_file():
+        pcb_dir = input_path.parent / "pcb"
+        epcb_candidates = sorted(pcb_dir.glob("*.epcb*")) if pcb_dir.is_dir() else []
+        if not epcb_candidates:
+            epcb_candidates = sorted(input_path.parent.rglob("*.epcb*"))
+        if epcb_candidates:
+            target_file = epcb_candidates[0]
+            try:
+                meta = json.loads(input_path.read_text(encoding="utf-8", errors="replace"))
+            except Exception:
+                meta = {}
+            raw = target_file.read_text(encoding="utf-8", errors="replace")
+            return target_file.name, raw.splitlines(), meta
     if zipfile.is_zipfile(input_path):
         with zipfile.ZipFile(input_path, "r") as zf:
             names = zf.namelist()
@@ -30,12 +43,55 @@ def _iter_epru_lines(input_path: Path) -> Tuple[str, List[str], Dict[str, Any]]:
                 meta = json.loads(zf.read("project2.json").decode("utf-8", errors="replace"))
             epru_candidates = [n for n in names if n.lower().endswith(".epru")]
             if not epru_candidates:
-                raise ValueError(f"压缩包中未找到 .epru 文件: {input_path}")
+                epru_candidates = [n for n in names if n.lower().endswith((".epcb2", ".epcb"))]
+            if not epru_candidates:
+                raise ValueError(f"压缩包中未找到 .epru 或 .epcb2 文件: {input_path}")
             target = epru_candidates[0]
-            raw = zf.read(target).decode("utf-8")
+            raw = zf.read(target).decode("utf-8", errors="replace")
             return target, raw.splitlines(), meta
-    raw = input_path.read_text(encoding="utf-8")
+    raw = input_path.read_text(encoding="utf-8", errors="replace")
     return input_path.name, raw.splitlines(), meta
+
+
+def _extract_poly_points_mm(path_tokens: List[Any]) -> List[List[float]]:
+    """从 POLY/POUR/REGION.path（支持单层或嵌套多环列表）中提取首环顶点列表（单位 mm）。"""
+    if not path_tokens:
+        return []
+    tokens = path_tokens[0] if isinstance(path_tokens[0], list) else path_tokens
+    pts: List[List[float]] = []
+    i = 0
+    n = len(tokens)
+    while i < n:
+        tok = tokens[i]
+        if isinstance(tok, (int, float)) and i + 1 < n and isinstance(tokens[i + 1], (int, float)):
+            pts.append([round(float(tok) * MIL_TO_MM, 4), round(float(tokens[i + 1]) * MIL_TO_MM, 4)])
+            i += 2
+        elif tok == "ARC" and i + 3 < n:
+            if isinstance(tokens[i + 2], (int, float)) and isinstance(tokens[i + 3], (int, float)):
+                pts.append([round(float(tokens[i + 2]) * MIL_TO_MM, 4), round(float(tokens[i + 3]) * MIL_TO_MM, 4)])
+            i += 4
+        else:
+            i += 1
+    return pts
+
+
+def _polygon_area_mm2(pts: List[List[float]]) -> float:
+    """使用鞋带公式（Shoelace Formula）计算简单多边形面积（单位 mm²）。"""
+    if len(pts) < 3:
+        return 0.0
+    area2 = 0.0
+    n = len(pts)
+    for i in range(n):
+        x1, y1 = pts[i]
+        x2, y2 = pts[(i + 1) % n]
+        area2 += x1 * y2 - x2 * y1
+    return round(abs(area2) * 0.5, 4)
+
+
+def _rotate_2d(x: float, y: float, angle_deg: float) -> Tuple[float, float]:
+    rad = math.radians(angle_deg)
+    ca, sa = math.cos(rad), math.sin(rad)
+    return x * ca - y * sa, x * sa + y * ca
 
 
 def _extract_poly_bbox_mm(path_tokens: List[Any]) -> Optional[Dict[str, float]]:
@@ -129,11 +185,37 @@ def parse_epru(input_path: Path) -> Dict[str, Any]:
     if not pcb_docs:
         raise ValueError(f"工程中未找到 PCB 文档: {input_path}")
     pcb = pcb_docs[0]
+    fp_map = {
+        str(d["head"].get("uuid", "")): d
+        for d in docs
+        if d["head"].get("docType") == "FOOTPRINT" and d["head"].get("uuid")
+    }
+
+    # 先提取 COMPONENT 的 ATTR（位号 Designator / 封装 UUID）与 PAD_NET 映射
+    comp_attr_map: Dict[str, Dict[str, Any]] = {}
+    pad_net_map: Dict[Tuple[str, str], str] = {}
+    for header, body in pcb["records"]:
+        rt = header.get("type")
+        if rt == "ATTR":
+            pid = body.get("parentId")
+            key = body.get("key")
+            if pid and key:
+                comp_attr_map.setdefault(str(pid), {})[str(key)] = body.get("value")
+        elif rt == "PAD_NET":
+            try:
+                arr = json.loads(header.get("id", ""))
+                if isinstance(arr, list) and len(arr) >= 3:
+                    pad_net_map[(str(arr[1]), str(arr[2]))] = str(body.get("padNet", "") or "")
+            except Exception:
+                pass
 
     layers: Dict[int, Dict[str, Any]] = {}
     components: List[Dict[str, Any]] = []
+    pads: List[Dict[str, Any]] = []
     lines: List[Dict[str, Any]] = []
     vias: List[Dict[str, Any]] = []
+    pours: List[Dict[str, Any]] = []
+    regions: List[Dict[str, Any]] = []
     nets: Dict[str, Dict[str, Any]] = {}
     rules: List[Dict[str, Any]] = []
     board_outline: Optional[Dict[str, float]] = None
@@ -152,15 +234,107 @@ def parse_epru(input_path: Path) -> Dict[str, Any]:
                     "layer_name": body.get("layerName", ""),
                 }
         elif rtype == "COMPONENT":
+            cid = str(header.get("id", ""))
             attrs = body.get("attrs", {}) if isinstance(body.get("attrs"), dict) else {}
+            extra_attrs = comp_attr_map.get(cid, {})
+            designator = str(extra_attrs.get("Designator") or attrs.get("Designator", "") or "")
+            fp_uuid = str(extra_attrs.get("Footprint") or "")
+            cx_mil = float(body.get("x", 0.0))
+            cy_mil = float(body.get("y", 0.0))
+            cang = float(body.get("angle", 0.0))
+            clayer = int(body.get("layerId") or 1)
             components.append({
-                "id": header.get("id", ""),
-                "designator": attrs.get("Designator", ""),
+                "id": cid,
+                "designator": designator,
                 "name": attrs.get("Name", ""),
-                "layer_id": body.get("layerId"),
-                "x_mm": round(float(body.get("x", 0.0)) * MIL_TO_MM, 4),
-                "y_mm": round(float(body.get("y", 0.0)) * MIL_TO_MM, 4),
-                "angle_deg": float(body.get("angle", 0.0)),
+                "footprint_uuid": fp_uuid,
+                "layer_id": clayer,
+                "x_mm": round(cx_mil * MIL_TO_MM, 4),
+                "y_mm": round(cy_mil * MIL_TO_MM, 4),
+                "angle_deg": cang,
+            })
+            # 展开该器件封装内的所有焊盘（嘉立创底层采用局部 Y 轴镜像后逆时针旋转）
+            fp_doc = fp_map.get(fp_uuid)
+            if fp_doc:
+                for fh, fb in fp_doc["records"]:
+                    if fh.get("type") != "PAD":
+                        continue
+                    pnum = str(fb.get("num", ""))
+                    px_mil = float(fb.get("centerX", 0.0))
+                    py_mil = float(fb.get("centerY", 0.0))
+                    if clayer == 2:
+                        py_mil = -py_mil
+                    rx, ry = _rotate_2d(px_mil, py_mil, cang)
+                    gx_mm = round((cx_mil + rx) * MIL_TO_MM, 4)
+                    gy_mm = round((cy_mil + ry) * MIL_TO_MM, 4)
+                    dp = fb.get("defaultPad") if isinstance(fb.get("defaultPad"), dict) else {}
+                    hole = fb.get("hole") if isinstance(fb.get("hole"), dict) else {}
+                    hole_w_mm = round(float(hole.get("width", 0.0)) * MIL_TO_MM, 4)
+                    hole_h_mm = round(float(hole.get("height", 0.0)) * MIL_TO_MM, 4)
+                    pad_ang = float(fb.get("padAngle", 0.0))
+                    eff_ang = round((cang + (-pad_ang if clayer == 2 else pad_ang)) % 180.0, 2)
+                    pad_layer = int(fb.get("layerId", clayer))
+                    if pad_layer in (1, 2):
+                        pad_layer = clayer
+                    pads.append({
+                        "component_id": cid,
+                        "designator": designator,
+                        "pad_num": pnum,
+                        "net": pad_net_map.get((cid, pnum), str(fb.get("netName", "") or "")),
+                        "layer_id": pad_layer,
+                        "pad_type": "THT" if (hole_w_mm > 0 or hole_h_mm > 0) else "SMD",
+                        "x_mm": gx_mm,
+                        "y_mm": gy_mm,
+                        "width_mm": round(float(dp.get("width", 0.0)) * MIL_TO_MM, 4),
+                        "height_mm": round(float(dp.get("height", 0.0)) * MIL_TO_MM, 4),
+                        "hole_mm": max(hole_w_mm, hole_h_mm),
+                        "angle_deg": eff_ang,
+                    })
+        elif rtype == "PAD":
+            dp = body.get("defaultPad") if isinstance(body.get("defaultPad"), dict) else {}
+            hole = body.get("hole") if isinstance(body.get("hole"), dict) else {}
+            hole_w_mm = round(float(hole.get("width", 0.0)) * MIL_TO_MM, 4)
+            hole_h_mm = round(float(hole.get("height", 0.0)) * MIL_TO_MM, 4)
+            pads.append({
+                "component_id": "",
+                "designator": "BOARD",
+                "pad_num": str(body.get("num", header.get("id", ""))),
+                "net": str(body.get("netName", "") or ""),
+                "layer_id": int(body.get("layerId", 1)),
+                "pad_type": "THT" if (hole_w_mm > 0 or hole_h_mm > 0) else "SMD",
+                "x_mm": round(float(body.get("centerX", 0.0)) * MIL_TO_MM, 4),
+                "y_mm": round(float(body.get("centerY", 0.0)) * MIL_TO_MM, 4),
+                "width_mm": round(float(dp.get("width", 0.0)) * MIL_TO_MM, 4),
+                "height_mm": round(float(dp.get("height", 0.0)) * MIL_TO_MM, 4),
+                "hole_mm": max(hole_w_mm, hole_h_mm),
+                "angle_deg": round(float(body.get("padAngle", 0.0)) % 180.0, 2),
+            })
+        elif rtype == "POUR":
+            path_tokens = body.get("path", [])
+            pts = _extract_poly_points_mm(path_tokens) if isinstance(path_tokens, list) else []
+            bbox = _extract_poly_bbox_mm(path_tokens[0] if (pts and isinstance(path_tokens[0], list)) else path_tokens) if isinstance(path_tokens, list) else None
+            pours.append({
+                "id": str(header.get("id", "")),
+                "name": str(body.get("name", "") or ""),
+                "net": str(body.get("netName", "") or ""),
+                "layer_id": int(body.get("layerId", 0)),
+                "area_mm2": _polygon_area_mm2(pts),
+                "bbox_mm": bbox,
+                "points_mm": pts,
+            })
+        elif rtype == "REGION":
+            path_tokens = body.get("path", [])
+            pts = _extract_poly_points_mm(path_tokens) if isinstance(path_tokens, list) else []
+            bbox = _extract_poly_bbox_mm(path_tokens[0] if (pts and isinstance(path_tokens[0], list)) else path_tokens) if isinstance(path_tokens, list) else None
+            regions.append({
+                "id": str(header.get("id", "")),
+                "name": str(body.get("name", "") or ""),
+                "region_type": str(body.get("regionType", "") or ""),
+                "prohibit_types": list(body.get("prohibitType") or []),
+                "layer_id": int(body.get("layerId", 0)),
+                "area_mm2": _polygon_area_mm2(pts),
+                "bbox_mm": bbox,
+                "points_mm": pts,
             })
         elif rtype == "LINE":
             sx = float(body.get("startX", 0.0)) * MIL_TO_MM
@@ -241,6 +415,8 @@ def parse_epru(input_path: Path) -> Dict[str, Any]:
         "layers": sorted(layers.values(), key=lambda x: x["layer_id"]),
         "summary": {
             "component_count": len(components),
+            "pad_count": len(pads),
+            "smd_pad_count": sum(1 for pd in pads if pd["pad_type"] == "SMD"),
             "defined_net_count": len(nets),
             "routed_net_count": len(active_nets),
             "line_count": len(lines),
@@ -249,12 +425,16 @@ def parse_epru(input_path: Path) -> Dict[str, Any]:
             "teardrop_count": record_counts.get("TEARDROP", 0),
             "pour_count": record_counts.get("POUR", 0),
             "poured_count": record_counts.get("POURED", 0),
+            "region_count": len(regions),
             "fill_count": record_counts.get("FILL", 0),
         },
         "nets": list(nets.values()),
         "components": components,
+        "pads": pads,
         "lines": lines,
         "vias": vias,
+        "pours": pours,
+        "regions": regions,
         "rules": rules,
     }
 
